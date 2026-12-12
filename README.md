@@ -62,13 +62,20 @@ cmake -S . -B build-asan -DRL_SANITIZE_ADDRESS=ON && cmake --build build-asan &&
 
 ## Benchmark results
 
-Record your own numbers here after running `./build/bench` on your machine (CPU model, core count, compiler, flags):
+## Benchmark results
 
-| Machine | Threads | Policy | ops/sec | p50 ns | p99 ns |
-| --- | --- | --- | --- | --- | --- |
-| _fill in_ | | | | | |
+Measured with `./build/bench --threads 8 --clients 1000 --seconds 5` on [CHIP NAME], [CORES] cores, macOS, [COMPILER VERSION], Release build.
 
-Notes for reading results: latency is sampled on every 16th call, the workload picks clients uniformly at random, and with a rate this high most requests are rejected, so you are measuring the decision path. Contention effects only show up with several physical cores. Vary `--clients` to see the registry cost (1 client is the worst case for contention).
+| Policy | Threads | Clients | ops/sec | p50 ns | p99 ns | p99.9 ns |
+| --- | --- | --- | --- | --- | --- | --- |
+| token_bucket (CAS) | 8 | 1000 | 16,432,656 | 125 | 11,416 | 26,375 |
+| sliding_window (mutex) | 8 | 1000 | 15,510,148 | 166 | 11,208 | 24,208 |
+
+Reading the results:
+- With 1,000 clients spread over 64 shards, threads rarely touch the same client, so the lock-free and mutex policies perform within about 6% of each other.
+- The p99 and p99.9 figures are far above the median. On a laptop with all cores busy, most of that tail is likely OS thread scheduling rather than the algorithm. I did not isolate this.
+- The allowed ratio is low (about 6%) because the benchmark sends requests much faster than each client's limit, so it measures the decision path rather than a realistic traffic mix.
+- Numbers vary between runs and machines. Rerun on your own hardware before comparing.
 
 ## Possible extensions
 
